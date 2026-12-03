@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>JustPinIt</title>
+    <style>html,body{background:#111114;margin:0;overflow:hidden}</style>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body class="hub-body">
@@ -14,6 +15,9 @@
           <div class="brand-title">JustPinIt</div>
         </div>
         <div class="hub-circle-actions">
+          <button id="btn-autostart" class="pill-toggle" title="Launch JustPinIt on OS login">
+            Startup: Off
+          </button>
           <button id="btn-guide" class="circle-btn" title="App Guide">i</button>
           <button id="btn-toggle-all" class="circle-btn" title="Show/Hide All (Ctrl+Shift+H)">
             ◉
@@ -69,12 +73,12 @@
         <button id="btn-guide-close" class="circle-btn" style="width:28px;height:28px;font-size:12px;">✕</button>
       </div>
       <ul class="guide-list">
-        <li><b>Pin Anything</b> — Create Text, Code (Tab + Copy), Image (drop or <kbd>Ctrl+V</kbd>), Local Video (loop/mute), or YouTube/URL Embed.</li>
-        <li><b>Exact Size</b> — Click <b>📐</b> on any pin to type exact <kbd>W × H</kbd> px, lock ratio, or pick presets.</li>
+        <li><b>Pin Anything</b> — Text, Code (Tab + Copy), Image (drop or <kbd>Ctrl+V</kbd>), Local Video (loop/mute), or YouTube/URL Embed.</li>
+        <li><b>Minimalist Fullscreen Pin</b> — Click <b>⛶</b> to hide the note toolbar completely. Hover the top-right corner and click <b>⋯</b> to reopen it.</li>
+        <li><b>Exact Size</b> — Click <b>📐</b> to set exact <kbd>W × H</kbd> px, lock ratio, or pick presets.</li>
         <li><b>Opacity &amp; Ghost</b> — Click <b>🎨</b> for transparency &amp; click-through mode so clicks pass to apps behind.</li>
-        <li><b>Roll-Up</b> — Double-click any pin header (or click <b>▾</b>) to fold it into a thin bar.</li>
-        <li><b>Shortcuts</b> — <kbd>Ctrl+Shift+N</kbd> New · <kbd>Ctrl+Shift+H</kbd> Hide/Show All · <kbd>Ctrl+Shift+G</kbd> Toggle Ghost.</li>
-        <li><b>System Tray</b> — Closing this window (<kbd>✕</kbd>) minimizes JustPinIt to the tray. Right-click the tray icon to <b>Quit</b>.</li>
+        <li><b>Start on Startup</b> — Toggle <b>Startup</b> in the top bar (or System Tray) so your pins restore quietly on OS boot.</li>
+        <li><b>Shortcuts &amp; Tray</b> — <kbd>Ctrl+Shift+N</kbd> New · <kbd>Ctrl+Shift+H</kbd> Hide/Show · <kbd>Ctrl+Shift+G</kbd> Ghost. Closing (<kbd>✕</kbd>) minimizes to Tray.</li>
       </ul>
     </dialog>
 

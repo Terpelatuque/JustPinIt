@@ -4,17 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sticky Note</title>
+    <style>html,body{background:transparent;margin:0;overflow:hidden}</style>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body class="note-body">
     <div id="note-shell" class="note-shell">
+      <button id="btn-reveal-bar" class="reveal-bar-btn" title="Open toolbar">⋯</button>
+
       <header id="note-header" class="note-header" data-tauri-drag-region>
         <span class="note-accent-dot"></span>
         <input
           id="title-input"
           class="note-title-input"
           type="text"
-          placeholder="Untitled pin..."
+          placeholder="Untitled..."
         />
         <div class="note-toolbar">
           <select id="kind-select" class="kind-select" title="Pin type">
@@ -25,8 +28,9 @@
             <option value="embed">Embed</option>
           </select>
           <button id="btn-pin" class="icon-btn" title="Always on top">📌</button>
-          <button id="btn-size" class="icon-btn" title="Exact window size (W × H)">📐</button>
-          <button id="btn-style" class="icon-btn" title="Opacity, Color & Ghost Mode">🎨</button>
+          <button id="btn-size" class="icon-btn" title="Exact size (W × H)">📐</button>
+          <button id="btn-style" class="icon-btn" title="Opacity, Color & Ghost">🎨</button>
+          <button id="btn-chromeless" class="icon-btn" title="Hide toolbar (Fullscreen pin)">⛶</button>
           <button id="btn-collapse" class="icon-btn" title="Roll up / Collapse">▾</button>
           <button id="btn-hide" class="icon-btn" title="Hide to Hub">✕</button>
         </div>
@@ -35,17 +39,17 @@
       <!-- Exact Size Drawer -->
       <div id="drawer-size" class="note-drawer">
         <div class="drawer-row">
-          <label>W <input id="input-w" class="num-input" type="number" min="180" max="3840" /></label>
+          <label>W <input id="input-w" class="num-input" type="number" min="140" max="3840" /></label>
           <span>×</span>
           <label>H <input id="input-h" class="num-input" type="number" min="120" max="2160" /></label>
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
-            <input id="lock-ratio" type="checkbox" /> Lock ratio
+            <input id="lock-ratio" type="checkbox" /> Ratio
           </label>
           <button id="btn-apply-size" class="btn btn-accent">Apply</button>
         </div>
         <div class="drawer-row">
           <button class="btn preset-size" data-w="320" data-h="240">320×240</button>
-          <button class="btn preset-size" data-w="480" data-h="270">480×270 (16:9)</button>
+          <button class="btn preset-size" data-w="480" data-h="270">480×270</button>
           <button class="btn preset-size" data-w="640" data-h="360">640×360</button>
           <button class="btn preset-size" data-w="400" data-h="400">400×400</button>
         </div>
@@ -61,7 +65,7 @@
         <div class="drawer-row" style="justify-content:space-between;">
           <div id="swatches" class="swatches"></div>
           <button id="btn-ghost" class="btn" title="Click-through mode (Ctrl+Shift+G to exit)">
-            👻 Ghost Mode
+            👻 Ghost
           </button>
         </div>
       </div>

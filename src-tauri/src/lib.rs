@@ -8,15 +8,22 @@ use std::sync::{
 };
 use store::{Note, NoteKind, NotesStore, COLLAPSED_HEIGHT};
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    window::Color,
     AppHandle, Emitter, LogicalSize, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder,
-    WindowEvent,
+    WindowEvent, Wry,
 };
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-struct AppState(Mutex<NotesStore>);
+struct AppState {
+    store: Mutex<NotesStore>,
+    tray_autostart: Mutex<Option<CheckMenuItem<Wry>>>,
+}
+
 static QUITTING: AtomicBool = AtomicBool::new(false);
+static HUB_BOOT_HANDLED: AtomicBool = AtomicBool::new(false);
 
 fn window_label(id: &str) -> String {
     format!("note-{id}")
@@ -32,7 +39,7 @@ fn apply_window_props(app: &AppHandle, note: &Note) {
         let _ = win.set_title(&note.title);
         let _ = win.set_always_on_top(note.always_on_top);
         let _ = win.set_ignore_cursor_events(note.ghost);
-        let target_h = if note.collapsed {
+        let target_h = if note.collapsed && !note.chromeless {
             COLLAPSED_HEIGHT
         } else {
             note.expanded_height
@@ -52,20 +59,23 @@ fn open_note_window(app: &AppHandle, note: &Note) -> Result<(), String> {
         return Ok(());
     }
 
-    let target_h = if note.collapsed {
+    let target_h = if note.collapsed && !note.chromeless {
         COLLAPSED_HEIGHT
     } else {
         note.expanded_height
     };
 
     let url = WebviewUrl::App(format!("note.html?id={}", note.id).into());
+    // Start hidden + transparent background so WebView2 never flashes white before paint
     let win = WebviewWindowBuilder::new(app, &label, url)
         .title(&note.title)
         .inner_size(note.width, target_h)
         .position(note.x as f64, note.y as f64)
-        .min_inner_size(180.0, COLLAPSED_HEIGHT)
+        .min_inner_size(140.0, COLLAPSED_HEIGHT)
         .decorations(false)
         .transparent(true)
+        .background_color(Color(0, 0, 0, 0))
+        .visible(false)
         .always_on_top(note.always_on_top)
         .skip_taskbar(true)
         .resizable(true)
@@ -78,47 +88,44 @@ fn open_note_window(app: &AppHandle, note: &Note) -> Result<(), String> {
 
     let note_id = note.id.clone();
     let app_handle = app.clone();
-    win.on_window_event(move |event| {
-        match event {
-            WindowEvent::Moved(pos) => {
-                let state = app_handle.state::<AppState>();
-                if let Ok(mut store) = state.0.lock() {
-                    if let Some(n) = store.notes.iter_mut().find(|n| n.id == note_id) {
-                        // Store logical-ish coordinates scaled by window scale factor
-                        let scale = app_handle
-                            .get_webview_window(&window_label(&note_id))
-                            .and_then(|w| w.scale_factor().ok())
-                            .unwrap_or(1.0);
-                        n.x = (pos.x as f64 / scale).round() as i32;
-                        n.y = (pos.y as f64 / scale).round() as i32;
-                        let _ = store.save();
-                    }
-                };
-            }
-            WindowEvent::Resized(size) => {
-                if size.width == 0 || size.height == 0 {
-                    return;
+    win.on_window_event(move |event| match event {
+        WindowEvent::Moved(pos) => {
+            let state = app_handle.state::<AppState>();
+            if let Ok(mut store) = state.store.lock() {
+                if let Some(n) = store.notes.iter_mut().find(|n| n.id == note_id) {
+                    let scale = app_handle
+                        .get_webview_window(&window_label(&note_id))
+                        .and_then(|w| w.scale_factor().ok())
+                        .unwrap_or(1.0);
+                    n.x = (pos.x as f64 / scale).round() as i32;
+                    n.y = (pos.y as f64 / scale).round() as i32;
+                    let _ = store.save();
                 }
-                let state = app_handle.state::<AppState>();
-                if let Ok(mut store) = state.0.lock() {
-                    if let Some(n) = store.notes.iter_mut().find(|n| n.id == note_id) {
-                        let scale = app_handle
-                            .get_webview_window(&window_label(&note_id))
-                            .and_then(|w| w.scale_factor().ok())
-                            .unwrap_or(1.0);
-                        let w = (size.width as f64 / scale).round();
-                        let h = (size.height as f64 / scale).round();
-                        n.width = w.max(180.0);
-                        n.height = h.max(COLLAPSED_HEIGHT);
-                        if !n.collapsed && h > COLLAPSED_HEIGHT + 12.0 {
-                            n.expanded_height = h;
-                        }
-                        let _ = store.save();
-                    }
-                };
-            }
-            _ => {}
+            };
         }
+        WindowEvent::Resized(size) => {
+            if size.width == 0 || size.height == 0 {
+                return;
+            }
+            let state = app_handle.state::<AppState>();
+            if let Ok(mut store) = state.store.lock() {
+                if let Some(n) = store.notes.iter_mut().find(|n| n.id == note_id) {
+                    let scale = app_handle
+                        .get_webview_window(&window_label(&note_id))
+                        .and_then(|w| w.scale_factor().ok())
+                        .unwrap_or(1.0);
+                    let w = (size.width as f64 / scale).round();
+                    let h = (size.height as f64 / scale).round();
+                    n.width = w.max(140.0);
+                    n.height = h.max(COLLAPSED_HEIGHT);
+                    if !n.collapsed && h > COLLAPSED_HEIGHT + 12.0 {
+                        n.expanded_height = h;
+                    }
+                    let _ = store.save();
+                }
+            };
+        }
+        _ => {}
     });
 
     Ok(())
@@ -135,7 +142,7 @@ fn show_hub(app: &AppHandle) {
 fn do_create_note(app: &AppHandle, kind: NoteKind, content: String) -> Result<Note, String> {
     let state = app.state::<AppState>();
     let note = state
-        .0
+        .store
         .lock()
         .map_err(|_| "Store lock poisoned".to_string())?
         .create(kind, content)?;
@@ -147,7 +154,7 @@ fn do_create_note(app: &AppHandle, kind: NoteKind, content: String) -> Result<No
 fn do_toggle_all_notes(app: &AppHandle) {
     let state = app.state::<AppState>();
     let notes_snapshot = {
-        let Ok(mut store) = state.0.lock() else {
+        let Ok(mut store) = state.store.lock() else {
             return;
         };
         let any_visible = store.notes.iter().any(|n| n.visible);
@@ -172,7 +179,7 @@ fn do_toggle_all_notes(app: &AppHandle) {
 fn do_toggle_ghost_all(app: &AppHandle) {
     let state = app.state::<AppState>();
     let notes_snapshot = {
-        let Ok(mut store) = state.0.lock() else {
+        let Ok(mut store) = state.store.lock() else {
             return;
         };
         let any_ghost = store.notes.iter().any(|n| n.ghost);
@@ -192,15 +199,58 @@ fn do_toggle_ghost_all(app: &AppHandle) {
     emit_notes_changed(app);
 }
 
+fn sync_autostart_state(app: &AppHandle, enabled: bool) -> Result<bool, String> {
+    let mgr = app.autolaunch();
+    if enabled {
+        mgr.enable().map_err(|e| e.to_string())?;
+    } else {
+        let _ = mgr.disable();
+    }
+    let actual = mgr.is_enabled().unwrap_or(false);
+    if let Ok(guard) = app.state::<AppState>().tray_autostart.lock() {
+        if let Some(item) = guard.as_ref() {
+            let _ = item.set_checked(actual);
+        }
+    }
+    let _ = app.emit("autostart-changed", actual);
+    Ok(actual)
+}
+
+#[tauri::command]
+fn hub_ready(app: AppHandle) {
+    if !HUB_BOOT_HANDLED.swap(true, Ordering::SeqCst) {
+        let minimized = std::env::args().any(|a| a == "--minimized");
+        if !minimized {
+            show_hub(&app);
+        }
+    }
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    sync_autostart_state(&app, enabled)
+}
+
 #[tauri::command]
 fn list_notes(state: State<AppState>) -> Result<Vec<Note>, String> {
-    let store = state.0.lock().map_err(|_| "Store lock poisoned".to_string())?;
+    let store = state
+        .store
+        .lock()
+        .map_err(|_| "Store lock poisoned".to_string())?;
     Ok(store.notes.clone())
 }
 
 #[tauri::command]
 fn get_note(id: String, state: State<AppState>) -> Result<Option<Note>, String> {
-    let store = state.0.lock().map_err(|_| "Store lock poisoned".to_string())?;
+    let store = state
+        .store
+        .lock()
+        .map_err(|_| "Store lock poisoned".to_string())?;
     Ok(store.get(&id))
 }
 
@@ -216,7 +266,7 @@ fn create_note(
 #[tauri::command]
 fn update_note(app: AppHandle, state: State<AppState>, note: Note) -> Result<Note, String> {
     let updated = state
-        .0
+        .store
         .lock()
         .map_err(|_| "Store lock poisoned".to_string())?
         .update(note)?;
@@ -234,7 +284,10 @@ fn set_note_exact_size(
     height: f64,
 ) -> Result<Note, String> {
     let updated = {
-        let mut store = state.0.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        let mut store = state
+            .store
+            .lock()
+            .map_err(|_| "Store lock poisoned".to_string())?;
         let mut note = store
             .get(&id)
             .ok_or_else(|| format!("Note not found: {id}"))?;
@@ -252,7 +305,10 @@ fn set_note_exact_size(
 #[tauri::command]
 fn show_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
     let note = {
-        let mut store = state.0.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        let mut store = state
+            .store
+            .lock()
+            .map_err(|_| "Store lock poisoned".to_string())?;
         let mut n = store
             .get(&id)
             .ok_or_else(|| format!("Note not found: {id}"))?;
@@ -267,7 +323,10 @@ fn show_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), S
 #[tauri::command]
 fn hide_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
     {
-        let mut store = state.0.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        let mut store = state
+            .store
+            .lock()
+            .map_err(|_| "Store lock poisoned".to_string())?;
         if let Some(mut n) = store.get(&id) {
             n.visible = false;
             n.ghost = false;
@@ -287,7 +346,7 @@ fn delete_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(),
         let _ = win.close();
     }
     state
-        .0
+        .store
         .lock()
         .map_err(|_| "Store lock poisoned".to_string())?
         .delete(&id)?;
@@ -326,7 +385,10 @@ fn save_pasted_image(
         .map_err(|e| format!("Invalid image data: {e}"))?;
 
     let media_dir = {
-        let store = state.0.lock().map_err(|_| "Store lock poisoned".to_string())?;
+        let store = state
+            .store
+            .lock()
+            .map_err(|_| "Store lock poisoned".to_string())?;
         store.media_dir.clone()
     };
     fs::create_dir_all(&media_dir).map_err(|e| e.to_string())?;
@@ -359,11 +421,31 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let initial_auto = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart_item = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "Start on Startup",
+        true,
+        initial_auto,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quit JustPinIt", true, None::<&str>)?;
+
+    if let Ok(mut slot) = app.state::<AppState>().tray_autostart.lock() {
+        *slot = Some(autostart_item.clone());
+    }
 
     let menu = Menu::with_items(
         app,
-        &[&open_hub, &new_note, &toggle_all, &toggle_ghost, &quit],
+        &[
+            &open_hub,
+            &new_note,
+            &toggle_all,
+            &toggle_ghost,
+            &autostart_item,
+            &quit,
+        ],
     )?;
 
     let mut builder = TrayIconBuilder::with_id("justpinit-tray")
@@ -376,6 +458,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
             "toggle_all" => do_toggle_all_notes(app),
             "toggle_ghost" => do_toggle_ghost_all(app),
+            "autostart" => {
+                let next = !app.autolaunch().is_enabled().unwrap_or(false);
+                let _ = sync_autostart_state(app, next);
+            }
             "quit" => {
                 QUITTING.store(true, Ordering::SeqCst);
                 app.exit(0);
@@ -427,6 +513,10 @@ fn setup_shortcuts(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec!["--minimized"]),
+        ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
@@ -435,9 +525,11 @@ pub fn run() {
             let visible_notes: Vec<Note> =
                 store.notes.iter().filter(|n| n.visible).cloned().collect();
 
-            app.manage(AppState(Mutex::new(store)));
+            app.manage(AppState {
+                store: Mutex::new(store),
+                tray_autostart: Mutex::new(None),
+            });
 
-            // Hide Hub to tray on close so pinned notes remain open
             if let Some(hub) = app.get_webview_window("hub") {
                 let hub_clone = hub.clone();
                 hub.on_window_event(move |event| {
@@ -459,6 +551,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            hub_ready,
+            get_autostart,
+            set_autostart,
             list_notes,
             get_note,
             create_note,

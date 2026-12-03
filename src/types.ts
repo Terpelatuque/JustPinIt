@@ -14,6 +14,7 @@ export interface Note {
   opacity: number;
   ghost: boolean;
   collapsed: boolean;
+  chromeless: boolean;
   visible: boolean;
   color: string;
   updatedAt: number;

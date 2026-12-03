@@ -5,12 +5,29 @@ import { ACCENT_COLORS, KIND_ICON, type Note, type NoteKind } from "./types";
 let notes: Note[] = [];
 let activeFilter: "all" | NoteKind = "all";
 let searchQuery = "";
+let autostartEnabled = false;
 
 const listEl = document.getElementById("notes-list")!;
 const statusEl = document.getElementById("hub-status")!;
 const searchEl = document.getElementById("search-input") as HTMLInputElement;
 const filterEl = document.getElementById("filter-pills")!;
 const guideDialog = document.getElementById("guide-dialog") as HTMLDialogElement;
+const btnAutostart = document.getElementById("btn-autostart")!;
+
+function renderAutostart() {
+  btnAutostart.textContent = autostartEnabled ? "Startup: On" : "Startup: Off";
+  btnAutostart.classList.toggle("active", autostartEnabled);
+}
+
+btnAutostart.addEventListener("click", async () => {
+  autostartEnabled = await invoke<boolean>("set_autostart", { enabled: !autostartEnabled });
+  renderAutostart();
+});
+
+listen<boolean>("autostart-changed", (e) => {
+  autostartEnabled = e.payload;
+  renderAutostart();
+});
 
 document.getElementById("btn-guide")!.addEventListener("click", () => guideDialog.showModal());
 document.getElementById("btn-guide-close")!.addEventListener("click", () => guideDialog.close());
@@ -161,4 +178,12 @@ listEl.addEventListener("click", async (e) => {
 });
 
 listen("notes-changed", refresh);
-refresh();
+
+(async () => {
+  const [, auto] = await Promise.all([refresh(), invoke<boolean>("get_autostart")]);
+  autostartEnabled = auto;
+  renderAutostart();
+  requestAnimationFrame(() => {
+    invoke("hub_ready");
+  });
+})();

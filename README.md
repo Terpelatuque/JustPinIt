@@ -8,6 +8,8 @@ Lightweight, open-source desktop sticky notes built with **Rust + Tauri v2 + Van
 - **Always on Top**: Keep any note floating over full-screen or active apps.
 - **Exact Window Size**: Set exact `Width × Height` in pixels, lock aspect ratio, or click quick presets (`320×240`, `480×270`, `640×360`, `400×400`).
 - **Opacity & Ghost Mode (Click-Through)**: Make notes translucent and let mouse clicks pass straight through to the app underneath.
+- **Minimalist Fullscreen Pin (`⛶`)**: Hide the note toolbar completely for an edge-to-edge floating pin; hover the top-right corner and click `⋯` anytime to reopen the toolbar.
+- **Start on Startup**: Launch quietly to the System Tray on OS login and restore all active pins without white-flash windows.
 - **Roll-Up / Collapse**: Double-click any note header (or click `▾`) to fold it into a compact bar.
 - **Notes Hub**: Search, filter by type, show/hide, un-ghost, and manage all your pinned notes in one place.
 - **System Tray & Global Shortcuts**:

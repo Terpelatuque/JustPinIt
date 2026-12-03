@@ -37,6 +37,8 @@ pub struct Note {
     pub opacity: f64,
     pub ghost: bool,
     pub collapsed: bool,
+    #[serde(default)]
+    pub chromeless: bool,
     pub visible: bool,
     pub color: String,
     pub updated_at: u64,
@@ -118,6 +120,7 @@ impl NotesStore {
             opacity: 1.0,
             ghost: false,
             collapsed: false,
+            chromeless: false,
             visible: true,
             color: "lime".to_string(),
             updated_at: ts,

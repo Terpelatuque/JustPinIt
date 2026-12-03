@@ -1,19 +1,22 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ACCENT_COLORS, detectKindFromPath, toEmbedUrl, type Note, type NoteKind } from "./types";
 
-const params = new URLSearchParams(window.location.search);
-const noteId = params.get("id") ?? "";
+const noteId = new URLSearchParams(window.location.search).get("id") ?? "";
+const appWindow = getCurrentWindow();
 
 const shellEl = document.getElementById("note-shell")!;
 const headerEl = document.getElementById("note-header")!;
+const btnRevealBar = document.getElementById("btn-reveal-bar")!;
 const titleInput = document.getElementById("title-input") as HTMLInputElement;
 const kindSelect = document.getElementById("kind-select") as HTMLSelectElement;
 const btnPin = document.getElementById("btn-pin")!;
 const btnSize = document.getElementById("btn-size")!;
 const btnStyle = document.getElementById("btn-style")!;
+const btnChromeless = document.getElementById("btn-chromeless")!;
 const btnCollapse = document.getElementById("btn-collapse")!;
 const btnHide = document.getElementById("btn-hide")!;
 const drawerSize = document.getElementById("drawer-size")!;
@@ -38,7 +41,7 @@ function scheduleSave() {
   saveTimer = window.setTimeout(async () => {
     if (!note) return;
     note = await invoke<Note>("update_note", { note });
-  }, 250);
+  }, 220);
 }
 
 async function saveNow() {
@@ -64,12 +67,11 @@ function applyChrome() {
   const accent = ACCENT_COLORS[note.color] ?? ACCENT_COLORS.lime;
   shellEl.style.setProperty("--note-accent", accent);
   shellEl.style.opacity = String(note.opacity);
-  shellEl.classList.toggle("collapsed", note.collapsed);
+  shellEl.classList.toggle("collapsed", note.collapsed && !note.chromeless);
+  shellEl.classList.toggle("chromeless", !!note.chromeless);
   shellEl.classList.toggle("ghost-active", note.ghost);
 
-  if (document.activeElement !== titleInput) {
-    titleInput.value = note.title;
-  }
+  if (document.activeElement !== titleInput) titleInput.value = note.title;
   kindSelect.value = note.kind;
   btnPin.classList.toggle("active", note.alwaysOnTop);
   btnCollapse.textContent = note.collapsed ? "▸" : "▾";
@@ -79,11 +81,10 @@ function applyChrome() {
   opacitySlider.value = String(pct);
   opacityLabel.textContent = `${pct}%`;
 
+  const effectiveH = note.collapsed ? note.expandedHeight : note.height;
   if (document.activeElement !== inputW) inputW.value = String(Math.round(note.width));
-  if (document.activeElement !== inputH) {
-    inputH.value = String(Math.round(note.collapsed ? note.expandedHeight : note.height));
-  }
-  aspectRatio = note.width / Math.max(1, note.collapsed ? note.expandedHeight : note.height);
+  if (document.activeElement !== inputH) inputH.value = String(Math.round(effectiveH));
+  aspectRatio = note.width / Math.max(1, effectiveH);
 
   renderSwatches();
 }
@@ -97,7 +98,7 @@ async function pickMedia(kind: "image" | "video") {
   if (typeof selected === "string" && note) {
     note.kind = kind;
     note.content = selected;
-    if (note.title === "Sticky Note" || note.title === "Pinned Image" || note.title === "Pinned Video") {
+    if (/^(Sticky Note|Pinned Image|Pinned Video)$/i.test(note.title)) {
       note.title = selected.split(/[\\/]/).pop() ?? note.title;
     }
     await saveNow();
@@ -106,9 +107,8 @@ async function pickMedia(kind: "image" | "video") {
   }
 }
 
-function renderContent() {
-  if (!note) return;
-  // Preserve dropOverlay
+function renderContent(): HTMLImageElement | null {
+  if (!note) return null;
   contentEl.innerHTML = "";
   contentEl.appendChild(dropOverlay);
 
@@ -117,8 +117,8 @@ function renderContent() {
     ta.className = `text-editor ${note.kind === "code" ? "code-mode" : ""}`;
     ta.placeholder =
       note.kind === "code"
-        ? "// Paste or type code snippet...\n// Tip: Ctrl+V an image anytime to pin it!"
-        : "Type a note, or paste an image (Ctrl+V), or drag & drop a photo/video...";
+        ? "// Paste or type code snippet..."
+        : "Type a note, paste an image (Ctrl+V), or drop media...";
     ta.value = note.content;
     ta.spellcheck = note.kind === "text";
     ta.addEventListener("input", () => {
@@ -130,9 +130,7 @@ function renderContent() {
       ta.addEventListener("keydown", (e) => {
         if (e.key === "Tab") {
           e.preventDefault();
-          const start = ta.selectionStart;
-          const end = ta.selectionEnd;
-          ta.setRangeText("  ", start, end, "end");
+          ta.setRangeText("  ", ta.selectionStart, ta.selectionEnd, "end");
           if (note) {
             note.content = ta.value;
             scheduleSave();
@@ -146,37 +144,38 @@ function renderContent() {
       copyBtn.addEventListener("click", async () => {
         await navigator.clipboard.writeText(ta.value);
         copyBtn.textContent = "Copied!";
-        setTimeout(() => (copyBtn.textContent = "Copy"), 1200);
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1100);
       });
       contentEl.appendChild(copyBtn);
     }
     contentEl.appendChild(ta);
-    return;
+    return null;
   }
 
   if (note.kind === "image") {
     const wrap = document.createElement("div");
     wrap.className = "media-wrap";
+    wrap.setAttribute("data-tauri-drag-region", "");
     if (note.content) {
       const img = document.createElement("img");
       img.src = convertFileSrc(note.content);
       img.alt = note.title;
+      img.draggable = false;
+      img.style.pointerEvents = "none";
       wrap.appendChild(img);
 
-      const bar = document.createElement("div");
-      bar.className = "media-controls-bar";
-      bar.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${note.content.split(/[\\/]/).pop()}</span>`;
       const replaceBtn = document.createElement("button");
-      replaceBtn.className = "btn";
+      replaceBtn.className = "btn media-floating-btn";
       replaceBtn.textContent = "Replace";
       replaceBtn.addEventListener("click", () => pickMedia("image"));
-      bar.appendChild(replaceBtn);
+      wrap.appendChild(replaceBtn);
+
       contentEl.appendChild(wrap);
-      contentEl.appendChild(bar);
+      return img;
     } else {
       const ph = document.createElement("div");
       ph.className = "media-placeholder";
-      ph.innerHTML = `<div>Drop an image, press <b>Ctrl+V</b> from clipboard, or pick a file.</div>`;
+      ph.innerHTML = `<div>Drop an image, press <b>Ctrl+V</b>, or pick a file.</div>`;
       const pickBtn = document.createElement("button");
       pickBtn.className = "btn btn-accent";
       pickBtn.textContent = "Choose Image";
@@ -184,8 +183,8 @@ function renderContent() {
       ph.appendChild(pickBtn);
       wrap.appendChild(ph);
       contentEl.appendChild(wrap);
+      return null;
     }
-    return;
   }
 
   if (note.kind === "video") {
@@ -235,7 +234,7 @@ function renderContent() {
     } else {
       const ph = document.createElement("div");
       ph.className = "media-placeholder";
-      ph.innerHTML = `<div>Drop a local video file (MP4, WebM, MOV) or pick one.</div>`;
+      ph.innerHTML = `<div>Drop a local video (MP4, WebM, MOV) or pick one.</div>`;
       const pickBtn = document.createElement("button");
       pickBtn.className = "btn btn-accent";
       pickBtn.textContent = "Choose Video";
@@ -244,7 +243,7 @@ function renderContent() {
       wrap.appendChild(ph);
       contentEl.appendChild(wrap);
     }
-    return;
+    return null;
   }
 
   if (note.kind === "embed") {
@@ -287,9 +286,10 @@ function renderContent() {
       contentEl.appendChild(ph);
     }
   }
+  return null;
 }
 
-// ---------- Wire up controls ----------
+// ---------- Controls ----------
 titleInput.addEventListener("input", () => {
   if (!note) return;
   note.title = titleInput.value;
@@ -299,10 +299,7 @@ titleInput.addEventListener("input", () => {
 kindSelect.addEventListener("change", async () => {
   if (!note) return;
   const nextKind = kindSelect.value as NoteKind;
-  if (
-    (note.kind === "image" || note.kind === "video") &&
-    nextKind !== note.kind
-  ) {
+  if ((note.kind === "image" || note.kind === "video") && nextKind !== note.kind) {
     note.content = "";
   }
   note.kind = nextKind;
@@ -321,10 +318,6 @@ btnPin.addEventListener("click", async () => {
 btnSize.addEventListener("click", () => {
   drawerStyle.classList.remove("open");
   drawerSize.classList.toggle("open");
-  if (note && drawerSize.classList.contains("open")) {
-    inputW.value = String(Math.round(note.width));
-    inputH.value = String(Math.round(note.collapsed ? note.expandedHeight : note.height));
-  }
 });
 
 btnStyle.addEventListener("click", () => {
@@ -332,11 +325,28 @@ btnStyle.addEventListener("click", () => {
   drawerStyle.classList.toggle("open");
 });
 
+async function setChromeless(active: boolean) {
+  if (!note) return;
+  note.chromeless = active;
+  if (active && note.collapsed) {
+    note.collapsed = false;
+    note.height = note.expandedHeight;
+  }
+  drawerSize.classList.remove("open");
+  drawerStyle.classList.remove("open");
+  await saveNow();
+  applyChrome();
+}
+
+btnChromeless.addEventListener("click", () => setChromeless(true));
+btnRevealBar.addEventListener("click", () => setChromeless(false));
+
 async function toggleCollapse() {
   if (!note) return;
   if (!note.collapsed) {
     note.expandedHeight = Math.max(note.height, 140);
     note.collapsed = true;
+    note.chromeless = false;
   } else {
     note.collapsed = false;
     note.height = note.expandedHeight;
@@ -361,17 +371,13 @@ btnHide.addEventListener("click", () => {
 inputW.addEventListener("input", () => {
   if (!lockRatioEl.checked) return;
   const w = Number(inputW.value);
-  if (w > 0 && aspectRatio > 0) {
-    inputH.value = String(Math.round(w / aspectRatio));
-  }
+  if (w > 0 && aspectRatio > 0) inputH.value = String(Math.round(w / aspectRatio));
 });
 
 inputH.addEventListener("input", () => {
   if (!lockRatioEl.checked) return;
   const h = Number(inputH.value);
-  if (h > 0 && aspectRatio > 0) {
-    inputW.value = String(Math.round(h * aspectRatio));
-  }
+  if (h > 0 && aspectRatio > 0) inputW.value = String(Math.round(h * aspectRatio));
 });
 
 async function applyExactSize(w: number, h: number) {
@@ -419,11 +425,10 @@ btnGhost.addEventListener("click", async () => {
   applyChrome();
 });
 
-// ---------- Clipboard Quick Paste (images!) ----------
+// ---------- Clipboard Quick Paste ----------
 window.addEventListener("paste", async (e) => {
   if (!note || !e.clipboardData) return;
-  const items = Array.from(e.clipboardData.items);
-  const imgItem = items.find((it) => it.type.startsWith("image/"));
+  const imgItem = Array.from(e.clipboardData.items).find((it) => it.type.startsWith("image/"));
   if (!imgItem) return;
 
   e.preventDefault();
@@ -447,7 +452,7 @@ window.addEventListener("paste", async (e) => {
   reader.readAsDataURL(file);
 });
 
-// ---------- Native Drag & Drop for local images/videos ----------
+// ---------- Drag & Drop ----------
 getCurrentWebview().onDragDropEvent(async (event) => {
   if (event.payload.type === "over") {
     dropOverlay.classList.add("active");
@@ -468,7 +473,6 @@ getCurrentWebview().onDragDropEvent(async (event) => {
   }
 });
 
-// Sync updates triggered from Hub or global shortcuts (e.g. Ghost toggle)
 listen<Note>("note-updated", (event) => {
   if (!event.payload || event.payload.id !== noteId) return;
   const kindChanged = note?.kind !== event.payload.kind;
@@ -477,10 +481,19 @@ listen<Note>("note-updated", (event) => {
   if (kindChanged) renderContent();
 });
 
-// Init
+// Init: render first, decode image if present, THEN reveal native window (zero white flash)
 (async () => {
   note = await invoke<Note | null>("get_note", { id: noteId });
   if (!note) return;
   applyChrome();
-  renderContent();
+  const img = renderContent();
+  if (img) {
+    await Promise.race([
+      img.decode().catch(() => {}),
+      new Promise((r) => setTimeout(r, 120)),
+    ]);
+  }
+  requestAnimationFrame(() => {
+    appWindow.show();
+  });
 })();

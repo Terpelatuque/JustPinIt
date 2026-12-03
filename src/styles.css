@@ -99,7 +99,33 @@ body.hub-body {
 
 .hub-circle-actions {
   display: flex;
+  align-items: center;
   gap: 7px;
+}
+
+.pill-toggle {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.pill-toggle:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.pill-toggle.active {
+  background: var(--lime-soft);
+  color: var(--lime);
+  border-color: rgba(200, 245, 96, 0.35);
 }
 
 .circle-btn {
@@ -480,13 +506,65 @@ body.note-body {
   width: 100%;
   height: 100%;
   background: var(--bg);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 2px 0 0 var(--note-accent, var(--lime));
   border-radius: 16px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
   transition: opacity 0.12s ease;
+}
+
+.note-shell.chromeless {
+  box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.note-shell.chromeless .note-header,
+.note-shell.chromeless .note-drawer,
+.note-shell.chromeless .media-controls-bar,
+.note-shell.chromeless .media-floating-btn,
+.note-shell.chromeless .embed-bar {
+  display: none !important;
+}
+
+/* Tiny top-right button to reopen toolbar when chromeless */
+.reveal-bar-btn {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 30;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(17, 17, 20, 0.72);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  display: none;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.12s ease;
+}
+
+.note-shell.chromeless .reveal-bar-btn {
+  display: grid;
+}
+
+.note-shell.chromeless:hover .reveal-bar-btn {
+  opacity: 0.72;
+}
+
+.note-shell.chromeless .reveal-bar-btn:hover {
+  opacity: 1;
+  background: var(--lime);
+  color: var(--lime-ink);
+  border-color: transparent;
 }
 
 .note-shell.ghost-active {
@@ -718,6 +796,22 @@ body.note-body {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+}
+
+.media-floating-btn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+  background: rgba(25, 25, 30, 0.8);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.media-wrap:hover .media-floating-btn {
+  opacity: 1;
 }
 
 .media-controls-bar {

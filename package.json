@@ -1,0 +1,21 @@
+{
+  "name": "justpinit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lightweight open-source desktop sticky notes to pin text, code, images, videos, and embeds always on top.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-dialog": "^2.2.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  }
+}

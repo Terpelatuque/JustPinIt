@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JustPinIt</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body class="hub-body">
+    <header class="hub-header">
+      <div class="hub-top">
+        <div class="brand-wrap">
+          <span class="brand-eyebrow">Pinboard</span>
+          <div class="brand-title">JustPinIt</div>
+        </div>
+        <div class="hub-circle-actions">
+          <button id="btn-guide" class="circle-btn" title="App Guide">i</button>
+          <button id="btn-toggle-all" class="circle-btn" title="Show/Hide All (Ctrl+Shift+H)">
+            ◉
+          </button>
+          <button id="btn-toggle-ghost" class="circle-btn accent-soft" title="Toggle Ghost (Ctrl+Shift+G)">
+            👻
+          </button>
+        </div>
+      </div>
+
+      <div id="hub-status" class="hub-status-line">
+        <span class="status-dot"></span>
+        <span>0 active · 0 total</span>
+      </div>
+
+      <div class="create-bar">
+        <button class="btn btn-accent" data-create="text">+ Text</button>
+        <button class="btn" data-create="code">+ Code</button>
+        <button class="btn" data-create="image">+ Image</button>
+        <button class="btn" data-create="video">+ Video</button>
+        <button class="btn" data-create="embed">+ Embed</button>
+      </div>
+    </header>
+
+    <section class="hub-controls">
+      <input
+        id="search-input"
+        class="search-input"
+        type="search"
+        placeholder="Search pins..."
+      />
+      <div class="filter-pills" id="filter-pills">
+        <button class="pill active" data-filter="all">All</button>
+        <button class="pill" data-filter="text">Text</button>
+        <button class="pill" data-filter="code">Code</button>
+        <button class="pill" data-filter="image">Image</button>
+        <button class="pill" data-filter="video">Video</button>
+        <button class="pill" data-filter="embed">Embed</button>
+      </div>
+    </section>
+
+    <main id="notes-list" class="notes-list"></main>
+
+    <nav class="hub-dock" aria-label="Quick actions">
+      <button id="dock-new" class="dock-btn primary" title="New Pin (Ctrl+Shift+N)">+ Pin</button>
+      <button id="dock-toggle" class="dock-btn" title="Show/Hide All (Ctrl+Shift+H)">Hide/Show</button>
+      <button id="dock-ghost" class="dock-btn" title="Un-Ghost All (Ctrl+Shift+G)">Un-Ghost</button>
+    </nav>
+
+    <dialog id="guide-dialog" class="guide-dialog">
+      <div class="guide-head">
+        <span>JustPinIt Guide</span>
+        <button id="btn-guide-close" class="circle-btn" style="width:28px;height:28px;font-size:12px;">✕</button>
+      </div>
+      <ul class="guide-list">
+        <li><b>Pin Anything</b> — Create Text, Code (Tab + Copy), Image (drop or <kbd>Ctrl+V</kbd>), Local Video (loop/mute), or YouTube/URL Embed.</li>
+        <li><b>Exact Size</b> — Click <b>📐</b> on any pin to type exact <kbd>W × H</kbd> px, lock ratio, or pick presets.</li>
+        <li><b>Opacity &amp; Ghost</b> — Click <b>🎨</b> for transparency &amp; click-through mode so clicks pass to apps behind.</li>
+        <li><b>Roll-Up</b> — Double-click any pin header (or click <b>▾</b>) to fold it into a thin bar.</li>
+        <li><b>Shortcuts</b> — <kbd>Ctrl+Shift+N</kbd> New · <kbd>Ctrl+Shift+H</kbd> Hide/Show All · <kbd>Ctrl+Shift+G</kbd> Toggle Ghost.</li>
+        <li><b>System Tray</b> — Closing this window (<kbd>✕</kbd>) minimizes JustPinIt to the tray. Right-click the tray icon to <b>Quit</b>.</li>
+      </ul>
+    </dialog>
+
+    <script type="module" src="/src/hub.ts"></script>
+  </body>
+</html>

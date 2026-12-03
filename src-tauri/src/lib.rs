@@ -255,7 +255,7 @@ fn get_note(id: String, state: State<AppState>) -> Result<Option<Note>, String> 
 }
 
 #[tauri::command]
-fn create_note(
+async fn create_note(
     app: AppHandle,
     kind: Option<NoteKind>,
     content: Option<String>,
@@ -264,7 +264,7 @@ fn create_note(
 }
 
 #[tauri::command]
-fn update_note(app: AppHandle, state: State<AppState>, note: Note) -> Result<Note, String> {
+async fn update_note(app: AppHandle, state: State<'_, AppState>, note: Note) -> Result<Note, String> {
     let updated = state
         .store
         .lock()
@@ -276,9 +276,9 @@ fn update_note(app: AppHandle, state: State<AppState>, note: Note) -> Result<Not
 }
 
 #[tauri::command]
-fn set_note_exact_size(
+async fn set_note_exact_size(
     app: AppHandle,
-    state: State<AppState>,
+    state: State<'_, AppState>,
     id: String,
     width: f64,
     height: f64,
@@ -303,7 +303,7 @@ fn set_note_exact_size(
 }
 
 #[tauri::command]
-fn show_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+async fn show_note(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     let note = {
         let mut store = state
             .store
@@ -321,7 +321,7 @@ fn show_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), S
 }
 
 #[tauri::command]
-fn hide_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+async fn hide_note(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     {
         let mut store = state
             .store
@@ -341,7 +341,7 @@ fn hide_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), S
 }
 
 #[tauri::command]
-fn delete_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+async fn delete_note(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     if let Some(win) = app.get_webview_window(&window_label(&id)) {
         let _ = win.close();
     }
@@ -355,12 +355,12 @@ fn delete_note(app: AppHandle, state: State<AppState>, id: String) -> Result<(),
 }
 
 #[tauri::command]
-fn toggle_all_notes(app: AppHandle) {
+async fn toggle_all_notes(app: AppHandle) {
     do_toggle_all_notes(&app);
 }
 
 #[tauri::command]
-fn toggle_ghost_all(app: AppHandle) {
+async fn toggle_ghost_all(app: AppHandle) {
     do_toggle_ghost_all(&app);
 }
 
@@ -454,10 +454,23 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open_hub" => show_hub(app),
             "new_note" => {
-                let _ = do_create_note(app, NoteKind::Text, String::new());
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = do_create_note(&h, NoteKind::Text, String::new());
+                });
             }
-            "toggle_all" => do_toggle_all_notes(app),
-            "toggle_ghost" => do_toggle_ghost_all(app),
+            "toggle_all" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    do_toggle_all_notes(&h);
+                });
+            }
+            "toggle_ghost" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    do_toggle_ghost_all(&h);
+                });
+            }
             "autostart" => {
                 let next = !app.autolaunch().is_enabled().unwrap_or(false);
                 let _ = sync_autostart_state(app, next);
@@ -495,17 +508,26 @@ fn setup_shortcuts(app: &AppHandle) {
     let gs = app.global_shortcut();
     let _ = gs.on_shortcut(sc_new, |app, _sc, event| {
         if event.state == ShortcutState::Pressed {
-            let _ = do_create_note(app, NoteKind::Text, String::new());
+            let h = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = do_create_note(&h, NoteKind::Text, String::new());
+            });
         }
     });
     let _ = gs.on_shortcut(sc_hide, |app, _sc, event| {
         if event.state == ShortcutState::Pressed {
-            do_toggle_all_notes(app);
+            let h = app.clone();
+            tauri::async_runtime::spawn(async move {
+                do_toggle_all_notes(&h);
+            });
         }
     });
     let _ = gs.on_shortcut(sc_ghost, |app, _sc, event| {
         if event.state == ShortcutState::Pressed {
-            do_toggle_ghost_all(app);
+            let h = app.clone();
+            tauri::async_runtime::spawn(async move {
+                do_toggle_ghost_all(&h);
+            });
         }
     });
 }

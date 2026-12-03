@@ -428,10 +428,11 @@ body.hub-body {
 .dock-btn {
   border: none;
   border-radius: var(--radius-pill);
-  padding: 7px 13px;
+  padding: 7px 14px;
   font-family: var(--font);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   background: transparent;
   color: var(--text);
